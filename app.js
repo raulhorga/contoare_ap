@@ -11,7 +11,7 @@ let lang=localStorage.getItem('casa-meter-lang')==='en'?'en':'ro',theme=localSto
 let tab='sheet',year=new Date().getFullYear(),month=new Date().getMonth()+1,records=[],pending=localStorage.getItem(PENDING)==='1',blocked=false,syncBusy=false,syncTimer=0,toastTimer=0,revision=0;
 const SHEET_COLUMNS=['water_large','water_small','gas','electricity','digi','gas_bill','electric_bill','maintenance','cold_water','admin','block_rest','rate','other'];
 const SHEET_COSTS=['digi','gas_bill','electric_bill','maintenance','cold_water','admin','block_rest','rate','other'];
-const SHEET_LABELS={ro:{sheet:'Registru Excel',sheetDesc:'Tabelul tău de întreținere, cu editare direct în celule.',sheetTitle:'Evidență contoare și cheltuieli',sheetEyebrow:'REGISTRUL LOCUINȚEI',sheetHelp:'01.11 și 15.11.2026 au datele inițiale. 01.12.2026 este liberă; din 15.12.2026 apare doar ziua de 15, lunar. Editează direct în celule.',sheetDate:'Data',colWaterLarge:'Contor baie mare',colWaterSmall:'Contor baie mică',colGas:'Contor gaz',colElectric:'Contor curent',coldWater:'Apă rece',admin:'Admin.',otherBlock:'Alte chelt. bloc – rest',rate:'Rată',addDate:'+ Adaugă dată',sheetExport:'↓ Export tabel CSV',autoSave:'Salvare automată',sheetScroll:'Derulează orizontal pentru toate coloanele →',sheetNote:'Valorile numerice se reflectă și în prezentare, contoare și facturi.',dateExists:'Această dată există deja.',invalidDate:'Selectează o dată validă.',sheetRows:'rânduri'},en:{sheet:'Excel ledger',sheetDesc:'Your household record in an editable spreadsheet.',sheetTitle:'Meter and expense ledger',sheetEyebrow:'HOME SPREADSHEET',sheetHelp:'Initial values are filled for 1 and 15 Nov 2026. 1 Dec is blank; from 15 Dec 2026 only the 15th appears each month. Edit cells directly.',sheetDate:'Date',colWaterLarge:'Large bath meter',colWaterSmall:'Small bath meter',colGas:'Gas meter',colElectric:'Electricity meter',coldWater:'Cold water',admin:'Admin.',otherBlock:'Other building costs',rate:'Installment',addDate:'+ Add date',sheetExport:'↓ Export table CSV',autoSave:'Autosave',sheetScroll:'Scroll sideways to see every column →',sheetNote:'Numeric values are also reflected in Overview, Meters and Bills.',dateExists:'This date already exists.',invalidDate:'Choose a valid date.',sheetRows:'rows'}};
+const SHEET_LABELS={ro:{sheet:'Registru Excel',sheetDesc:'Tabelul tău de întreținere, cu editare direct în celule.',sheetTitle:'Evidență contoare și cheltuieli',sheetEyebrow:'REGISTRUL LOCUINȚEI',sheetHelp:'01.11 și 15.11.2026 au datele inițiale. 01.12.2026 este liberă; din 15.12.2026 apare doar ziua de 15, lunar. Editează direct în celule.',sheetDate:'Data',colWaterLarge:'Contor baie mare',colWaterSmall:'Contor baie mică',colGas:'Contor gaz',colElectric:'Contor curent',coldWater:'Apă rece',admin:'Admin.',otherBlock:'Alte chelt. bloc – rest',rate:'Rată',addDate:'+ Adaugă dată',sheetExport:'↓ Export tabel CSV',autoSave:'Salvare automată',sheetScroll:'Derulează orizontal pentru toate coloanele →',sheetNote:'Valorile numerice se reflectă și în prezentare, contoare și facturi.',dateExists:'Această dată există deja.',invalidDate:'Selectează o dată validă.',sheetRows:'rânduri',usageColumn:'Consum',usageNote:'Consum = index curent − ultima citire numerică anterioară. Câmpurile x și cele goale nu sunt calculate.'},en:{sheet:'Excel ledger',sheetDesc:'Your household record in an editable spreadsheet.',sheetTitle:'Meter and expense ledger',sheetEyebrow:'HOME SPREADSHEET',sheetHelp:'Initial values are filled for 1 and 15 Nov 2026. 1 Dec is blank; from 15 Dec 2026 only the 15th appears each month. Edit cells directly.',sheetDate:'Date',colWaterLarge:'Large bath meter',colWaterSmall:'Small bath meter',colGas:'Gas meter',colElectric:'Electricity meter',coldWater:'Cold water',admin:'Admin.',otherBlock:'Other building costs',rate:'Installment',addDate:'+ Add date',sheetExport:'↓ Export table CSV',autoSave:'Autosave',sheetScroll:'Scroll sideways to see every column →',sheetNote:'Numeric values are also reflected in Overview, Meters and Bills.',dateExists:'This date already exists.',invalidDate:'Choose a valid date.',sheetRows:'rows',usageColumn:'Usage',usageNote:'Usage = current reading − last previous numeric reading. Blank values and x are skipped.'}};
 const t=k=>SHEET_LABELS[lang][k]||L[lang][k]||k;
 const pad=n=>String(n).padStart(2,'0'),monthKey=(y,m)=>`${y}-${pad(m)}`,monthName=m=>MONTHS[lang][m-1],fmt=n=>Number(n).toLocaleString(lang==='ro'?'ro-RO':'en-GB',{maximumFractionDigits:2}),money=n=>fmt(n)+' RON';
 const escapeHtml=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -66,7 +66,47 @@ function allowedSheetDate(d){return d==='2026-11-01'||d==='2026-11-15'||d==='202
 function sheetDates(){const dates=[];if(year===2026)dates.push('2026-11-01','2026-11-15','2026-12-01','2026-12-15');if(year>2026)for(let m=1;m<=12;m++)dates.push(monthKey(year,m)+'-15');return dates;}
 
 function dateDisplay(d){const [y,m,day]=d.split('-');return `${day}.${m}.${y}`;}
-function renderSheet(){const body=$('#sheetBody');if(!body)return;const dates=sheetDates();body.innerHTML=dates.map((d,i)=>`<tr data-row-date="${d}"><th scope="row"><span class="rownum">${i+1}</span><span>${dateDisplay(d)}</span></th>${SHEET_COLUMNS.map(f=>`<td><input class="sheet-cell" data-sheet-date="${d}" data-sheet-field="${f}" aria-label="${escapeHtml(d+' '+f)}" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value="${escapeHtml(sheetRow(d)[f]??'')}"></td>`).join('')}</tr>`).join('');$('#sheetCounter').textContent=`${dates.length} ${t('sheetRows')} · ${year}`;}
+// Consumurile se calculează folosind date calendaristice, NU totalurile lunare.
+// Ignorăm x și celulele goale; dacă indexul scade, nu afișăm consum negativ.
+const SHEET_METERS=['water_large','water_small','gas','electricity'];
+function readingNumber(raw){
+ const value=String(raw??'').trim();
+ if(!value||value.toLowerCase()==='x')return null;
+ const numeric=Number(value.replace(',','.'));
+ return Number.isFinite(numeric)&&numeric>=0?numeric:null;
+}
+function allDatedReadings(){
+ const dates=new Set(['2026-11-01','2026-11-15','2026-12-01']);
+ for(const record of records){
+  if(record.deleted)continue;
+  const payload=sheetPayload(record);
+  for(const d of Object.keys(payload.rows))if(/^\d{4}-\d{2}-\d{2}$/.test(d))dates.add(d);
+ }
+ return [...dates].sort().map(date=>({date,row:sheetRow(date)}));
+}
+function sheetConsumption(date,field,datedRows){
+ const history=datedRows||allDatedReadings(),current=readingNumber(sheetRow(date)[field]);
+ if(current===null)return null;
+ for(let i=history.length-1;i>=0;i--){
+  if(history[i].date>=date)continue;
+  const previous=readingNumber(history[i].row[field]);
+  if(previous===null)continue;
+  const result=current-previous;
+  return result>=0?Math.round(result*1000)/1000:null;
+ }
+ return null;
+}
+function renderSheet(){
+ const body=$('#sheetBody');if(!body)return;
+ const dates=sheetDates(),history=allDatedReadings();
+ body.innerHTML=dates.map((d,i)=>`<tr data-row-date="${d}"><th scope="row"><span class="rownum">${i+1}</span><span>${dateDisplay(d)}</span></th>${SHEET_COLUMNS.map(f=>{
+  const cell=`<td><input class="sheet-cell" data-sheet-date="${d}" data-sheet-field="${f}" aria-label="${escapeHtml(d+' '+f)}" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value="${escapeHtml(sheetRow(d)[f]??'')}"></td>`;
+  if(!SHEET_METERS.includes(f))return cell;
+  const used=sheetConsumption(d,f,history);
+  return cell+`<td class="consumption-cell" data-consumption-date="${d}" data-consumption-field="${f}" title="${escapeHtml(t('usageNote'))}">${used===null?'—':fmt(used)}</td>`;
+ }).join('')}</tr>`).join('');
+ $('#sheetCounter').textContent=`${dates.length} ${t('sheetRows')} · ${year}`;
+}
 function saveSheetCell(date,field,value){const k=date.slice(0,7),old=get(k),p=sheetPayload(old),row={...sheetRow(date)};value=String(value).trim();if(value&&value.toLowerCase()!=='x'&&(!Number.isFinite(Number(value.replace(',','.')))||Number(value.replace(',','.'))<0)){notify(t('invalid'));renderSheet();return;}row[field]=value;p.rows[date]=row;const allRows=Object.entries(p.rows).sort(([a],[b])=>a.localeCompare(b));const updated={record_type:'month',month:k,updated_at:new Date().toISOString(),deleted:false,notes:SHEET_PREFIX+JSON.stringify(p)};for(const f of FIELDS)updated[f]=old?.[f]??null;
 for(const f of METER){const entries=allRows.map(([,r])=>r[f]).filter(v=>v!==undefined&&v!==''&&v.toLowerCase?.()!=='x'&&Number.isFinite(Number(String(v).replace(',','.'))));updated[f]=entries.length?Number(entries.at(-1).replace(',','.')):null;}
 const map={gas_bill:'gas_bill',electric_bill:'electric_bill',maintenance:'maintenance',internet_bill:'digi'};
@@ -74,7 +114,25 @@ for(const [target,source] of Object.entries(map)){const values=allRows.map(([,r]
 const otherFields=['cold_water','admin','block_rest','rate','other'];const otherValues=allRows.flatMap(([,r])=>otherFields.map(f=>r[f])).filter(v=>v!==undefined&&v!==''&&String(v).toLowerCase()!=='x'&&Number.isFinite(Number(String(v).replace(',','.'))));updated.other=otherValues.length?otherValues.reduce((sum,v)=>sum+Number(String(v).replace(',','.')),0):null;
 modify(updated);}
 function addSheetDate(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(Date.parse(d))||new Date(d+'T12:00:00').toISOString().slice(0,10)!==d){notify(t('invalidDate'));return false;}if(!allowedSheetDate(d)){notify(lang==='ro'?'Din 15.12.2026 este permisă doar ziua de 15 a fiecărei luni.':'From 15 December 2026 only the 15th of each month is permitted.');return false;}if(sheetDates().includes(d)){notify(t('dateExists'));return false;}const k=d.slice(0,7),r=get(k),p=sheetPayload(r);p.extraDates.push(d);const updated={record_type:'month',month:k,notes:SHEET_PREFIX+JSON.stringify(p),updated_at:new Date().toISOString(),deleted:false};for(const f of FIELDS)updated[f]=r?.[f]??null;year=Number(d.slice(0,4));modify(updated);return true;}
-function exportSheetCsv(){const head=[lang==='ro'?'Data':'Date',...SHEET_COLUMNS.map((f,i)=>['colWaterLarge','colWaterSmall','colGas','colElectric','DIGI','gasBill','electricBill','maintenance','coldWater','admin','otherBlock','rate','other'][i]==='DIGI'?'DIGI':t(['colWaterLarge','colWaterSmall','colGas','colElectric','DIGI','gasBill','electricBill','maintenance','coldWater','admin','otherBlock','rate','other'][i]))];const rows=[head,...sheetDates().map(d=>[dateDisplay(d),...SHEET_COLUMNS.map(f=>sheetRow(d)[f]??'')])];const blob=new Blob(['\ufeff'+csvMake(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='registru-excel-'+year+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function exportSheetCsv(){
+ const labels=['colWaterLarge','colWaterSmall','colGas','colElectric','DIGI','gasBill','electricBill','maintenance','coldWater','admin','otherBlock','rate','other'];
+ const head=[lang==='ro'?'Data':'Date'];
+ for(let i=0;i<SHEET_COLUMNS.length;i++){
+  head.push(labels[i]==='DIGI'?'DIGI':t(labels[i]));
+  if(SHEET_METERS.includes(SHEET_COLUMNS[i]))head.push(t('usageColumn')+' '+t(labels[i]));
+ }
+ const history=allDatedReadings();
+ const rows=[head,...sheetDates().map(d=>{
+  const row=[dateDisplay(d)];
+  for(const f of SHEET_COLUMNS){
+   row.push(sheetRow(d)[f]??'');
+   if(SHEET_METERS.includes(f))row.push(sheetConsumption(d,f,history)??'');
+  }
+  return row;
+ })];
+ const blob=new Blob(['\ufeff'+csvMake(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='registru-excel-'+year+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
 function wire(){document.addEventListener('click',e=>{const nav=e.target.closest('[data-tab]');if(nav){setTab(nav.dataset.tab);return}const edit=e.target.closest('[data-edit]');if(edit){openEditor(edit.dataset.edit);return}if(e.target.closest('[data-close]'))e.target.closest('dialog')?.close();});$('#sheetBody').addEventListener('change',e=>{const cell=e.target.closest('[data-sheet-field]');if(cell)saveSheetCell(cell.dataset.sheetDate,cell.dataset.sheetField,cell.value);});$('#sheetBody').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.sheet-cell')){e.preventDefault();e.target.blur();const cells=[...$('#sheetBody').querySelectorAll('.sheet-cell')];cells[cells.indexOf(e.target)+SHEET_COLUMNS.length]?.focus();}});$('#sheetExport').onclick=exportSheetCsv;$('#sheetAddDate').onclick=()=>{notify(lang==='ro'?'Datele sunt generate automat: 01.11, 15.11, 01.12.2026, apoi numai pe 15 ale lunii.':'Dates are generated automatically: 1 Nov, 15 Nov, 1 Dec 2026, then the 15th of each month.');};$('#dateForm').onsubmit=e=>{e.preventDefault();if(addSheetDate($('#newDate').value))$('#dateDialog').close();};$('#year').onchange=e=>{year=Number(e.target.value);render()};$('#month').onchange=e=>{month=Number(e.target.value);render()};$('#addMonth').onclick=()=>openEditor();$('#entryForm').onsubmit=saveEntry;$('#delete').onclick=()=>{const k=$('#entryForm').dataset.month,r=get(k);if(r&&confirm(t('deleteConfirm'))){modify({...r,deleted:true,updated_at:new Date().toISOString()});$('#editor').close();notify(t('deleted'));}};$('#sync').onclick=()=>sync();$('#retry').onclick=()=>sync();$('#export').onclick=exportCsv;$('#import').onclick=()=>$('#importFile').click();$('#importFile').onchange=e=>{if(e.target.files[0])importCsv(e.target.files[0]);e.target.value=''};$('#lang').onclick=()=>{lang=lang==='ro'?'en':'ro';translate()};$('#theme').onclick=()=>{theme=theme==='light'?'dark':'light';translate()};$('#langSelect').onchange=e=>{lang=e.target.value;translate()};$('#themeSelect').onchange=e=>{theme=e.target.value;translate()};window.addEventListener('online',()=>sync(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(true)});}
 
 // The two starter entries come directly from the supplied spreadsheet screenshot.

@@ -29,3 +29,7 @@ Fișiere: `index.html`, `styles.css`, `app.js`, `icon.svg`, `manifest.webmanifes
 - Începând cu **15.12.2026**, registrul afișează numai ziua de **15** a fiecărei luni, continuând automat în anii următori.
 - Sunt păstrate meniurile, setările, istoricul, tema și traducerea RO/EN.
 - Datele din stocarea locală existentă nu sunt suprascrise de valorile inițiale.
+
+## Coloanele „Consum”
+
+În registrul Excel apar coloane **Consum** imediat după fiecare contor (baie mare, baie mică, gaz, curent). Aceste coloane sunt doar pentru citire: diferența dintre indexul din rândul curent și ultima citire numerică anterioară a aceluiași contor, inclusiv din anul precedent. Celulele goale și `x` sunt ignorate. Dacă nu există o citire precedentă, sau dacă valoarea a scăzut (posibil contor schimbat), consumul apare ca `—`. Valorile de consum sunt incluse și în exportul CSV al registrului. În EtherCalc se salvează în continuare citirile sursă, nu valori calculate duplicate.
