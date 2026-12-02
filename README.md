@@ -1,29 +1,31 @@
-# Casa mea — contoare și facturi
+# Casa mea — Registru tip Excel
 
-Aplicație web independentă, optimizată pentru telefon și desktop, inspirată din tabelul fotografiat și din aspectul aplicației „Notițele noastre”.
+Deschide `index.html` în browser (sau publică toate fișierele pe un hosting HTTPS).
 
-## Pornire
+## Registru Excel
 
-Deschide `index.html` într-un browser pentru o utilizare locală sau publică toate cele 5 fișiere (`index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `icon.svg`) într-un director pe un site HTTPS (de exemplu GitHub Pages). Pe telefon, folosește opțiunea „Adaugă pe ecranul principal”.
+Ecranul principal este acum un tabel editabil cu coloanele identice imaginii: Data, Contor baie mare, Contor baie mică, Contor gaz, Contor curent, DIGI, Factură gaz, Factură curent, Cheltuieli bloc, Apă rece, Admin., Alte chelt. bloc – rest, Rată, Altele.
 
-## Ce conține
+- Pentru fiecare lună apar implicit zilele 01 și 15. Poți adăuga și alte date din butonul «Adaugă dată».
+- Apasă pe orice celulă și scrie un număr, `x` sau las-o goală; salvarea are loc la ieșirea din celulă (Enter/Tab/click).
+- «Export tabel CSV» produce un CSV tabelar, deschizibil în Excel sau LibreOffice. Butonul global «Export CSV» produce un backup în formatul intern, potrivit pentru import în aplicație.
+- Contoarele reprezintă indexuri cumulative. Pentru prezentarea lunară se folosește ultimul index introdus în luna respectivă, iar facturile numerice din rândurile lunii se însumează. `x` și celulele goale nu adaugă sume.
+- Celelalte secțiuni — Prezentare, Contoare, Facturi, Istoric, Setări, mod zi/noapte și RO/EN — rămân prezente.
 
-- Citiri cumulative lunare: apă baie mică, apă baie mare, gaz și curent.
-- Consumul calculat ca diferența dintre citirea lunii și ultima citire anterioară disponibilă, inclusiv între ani. Dacă nu există o citire precedentă, consumul este „—”. Dacă valoarea scade, consumul nu este calculat (posibil contor schimbat).
-- Cheltuieli lunare în RON: factură gaz, factură curent, întreținere bloc, internet / televizune, altele. O factură de curent este un singur câmp, deoarece cererea o repeta de două ori; poate fi extinsă dacă sunt două facturi diferite.
-- Dashboard cu total pe lună/an, grafic pe 12 luni, defalcare, tabele și export CSV.
-- Ani anteriori și viitori, RO/EN și temă zi/noapte (preferințe memorate pe dispozitiv).
+## Salvarea datelor
 
-## EtherCalc și siguranța datelor
+Aplicația salvează local și încearcă să sincronizeze cu https://calc.domainepublic.net/efzx9g0n1r12 folosind formatul compatibil cu versiunea anterioară. Rândurile din registrul Excel se salvează în coloana `notes` ca JSON cu prefix `LEDGER_V2:`; coloanele lunare sintetizate rămân compatibile cu rapoartele existente. Nu edita manual acest JSON în EtherCalc.
 
-Foaie configurată: https://calc.domainepublic.net/efzx9g0n1r12
+Sincronizarea directă nu a fost validată într-un browser cu permisiuni CORS pentru acest server. Dacă nu funcționează, modificările rămân în stocarea locală a browserului, iar exportul CSV permite backup. **Nu șterge datele browserului fără un export de rezervă.** Dacă foaia EtherCalc are altă schemă, aplicația nu o suprascrie.
 
-Aplicația încearcă să citească CSV din `/_/efzx9g0n1r12/csv` sau `/=efzx9g0n1r12.csv` și să scrie CSV cu `PUT /_/efzx9g0n1r12`. Datele sunt salvate imediat în `localStorage`, apoi sincronizate dacă serverul permite CORS și operațiile de scriere/citire. Salvarea online este confirmată doar după o recitire și verificare a înregistrărilor.
+Fișiere: `index.html`, `styles.css`, `app.js`, `icon.svg`, `manifest.webmanifest`.
 
-**Atenție:** nu am putut testa efectiv scrierea în această foaie. Dacă foaia conține deja alte informații sau o structură necunoscută, aplicația refuză să o suprascrie. Dacă serverul nu acceptă sincronizarea directă, datele rămân doar pe dispozitiv; utilizează Export CSV pentru copii de rezervă. Nu șterge datele din browser înainte de a verifica salvarea pe server. EtherCalc nu oferă automat autentificare privată; persoanele cu linkul ar putea avea acces la date.
 
-Schema CSV: `record_type,month,water_small,water_large,gas,electricity,gas_bill,electric_bill,maintenance,internet_bill,other,notes,updated_at,deleted`. Fiecare lună are cheia `YYYY-MM` și este un rând din foaie. Câmpurile necompletate sunt distincte de zero.
+## Calendar registru (actualizare)
 
-## Datele din fotografii
-
-Fotografiile sunt folosite ca inspirație pentru câmpuri și structură. Nu am importat automat citirile istorice de mână, pentru a nu introduce valori greșite; ele pot fi transcrise manual, lună de lună.
+- Prima zi este **01.11.2026**, cu valorile din captura utilizatorului.
+- **15.11.2026** are valorile din aceeași captură.
+- **01.12.2026** este liberă pentru completare.
+- Începând cu **15.12.2026**, registrul afișează numai ziua de **15** a fiecărei luni, continuând automat în anii următori.
+- Sunt păstrate meniurile, setările, istoricul, tema și traducerea RO/EN.
+- Datele din stocarea locală existentă nu sunt suprascrise de valorile inițiale.
