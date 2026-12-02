@@ -38,3 +38,11 @@ Fișiere: `index.html`, `styles.css`, `app.js`, `icon.svg`, `manifest.webmanifes
 ## Vizualizare mobilă (nou)
 
 Pe ecrane de maximum 680px, registrul se deschide în fișe lunare extensibile, cu indexuri, consum calculat și facturi. Câmpurile se salvează prin aceeași funcție ca celulele Excel. Comutatorul „Fișe lunare / Tabel Excel” păstrează preferința pe dispozitiv. Pe desktop rămâne registrul Excel complet.
+
+## Export Excel real (versiunea actuală)
+
+- **Export Excel (.xlsx)** descarcă registrul anului selectat, cu exact aceeași ordine a coloanelor ca în interfață, inclusiv câte un **Consum** după fiecare contor, valorile `x` și celulele goale. Fișierul este un Excel real, cu antet colorat, filtre, coloane dimensionate și primul rând/coloana Data înghețate. Nu are nevoie de internet și nu folosește un serviciu extern pentru conversie.
+- Exportul Excel se poate accesa din butonul principal, din tabel (desktop) și din Setări (inclusiv mobil). Exportă datele salvate **acum în aplicație**, inclusiv ultima celulă editată; exportul nu descarcă automat date noi de pe server.
+- **CSV tabel** reproduce aceleași valori, dar fără culori, lățimi sau formatare și poate fi deschis în Excel.
+- **Backup CSV (pentru reimport)** păstrează formatul intern cu JSON din `notes`, util pentru restaurarea datelor prin Import CSV. Nu trebuie confundat cu exportul Excel pentru citire.
+- `xlsx-export.js` trebuie publicat în același director cu `index.html`, `app.js`, etc.
